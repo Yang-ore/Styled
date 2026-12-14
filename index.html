@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Styled</title>
+<meta name="claude:search" content="A red and black outfit suggestion prototype. Add a photo of one piece of clothing, choose a style, and see sample outfits drawn around it.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#000;--ink:#fff;--mute:#a3a3a3;--line:#333;--red:#d20f1e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,Arial,sans-serif}
+main{max-width:720px;margin:auto;padding:24px 20px 48px}
+.logo{font-stretch:125%;font-weight:900;font-size:22px;border-bottom:4px solid var(--red);display:inline-block}
+h1{font-stretch:65%;font-weight:900;font-size:clamp(48px,13vw,88px);line-height:.92;margin:40px 0 24px}
+h2{font-size:18px;margin:32px 0 10px}
+#drop{display:grid;place-items:center;min-height:220px;background:var(--red);cursor:pointer;font-weight:700;font-size:20px;text-align:center;padding:12px}
+#drop img{max-width:100%;max-height:260px}
+.add{background:#000;color:#fff;padding:14px 28px;margin-top:12px;font-weight:800}
+#file{position:absolute;inset:0;width:100%;height:100%;opacity:0;z-index:1;cursor:pointer}
+#file:focus+#drop{outline:3px solid #fff}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;color:var(--ink);background:none;border:1px solid var(--line);padding:10px 16px;cursor:pointer}
+button[aria-pressed=true]{background:#fff;color:#000;border-color:#fff}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#go{width:100%;margin-top:32px;background:var(--red);border:0;font-weight:800;font-size:18px;padding:16px}
+#msg{color:var(--mute);min-height:24px}
+.look{border-top:4px solid var(--red);padding-top:12px;margin-top:32px}
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+figure{margin:0;background:#fff;color:#000;text-align:center;padding:8px;font-size:13px}
+figure svg,figure img{width:100%;height:110px;object-fit:contain}
+</style></head><body><main>
+<div class="logo">Styled</div>
+<h1>Wear what<br>you own.</h1>
+<div style="position:relative"><input type="file" id="file" accept="image/*" aria-label="Add photo">
+<label id="drop" for="file">Add a photo of one piece of clothing<span class="add">+ Add photo</span></label></div>
+<h2>How do you want to look?</h2><div class="row" id="style"></div>
+<button id="go">Show my outfits</button>
+<p id="msg" aria-live="polite"></p>
+<div id="out"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let style='Casual',photo='';
+for(const v of ['Casual','Church','Corporate','Street']){const b=document.createElement('button');b.textContent=v;b.setAttribute('aria-pressed',v===style);
+ b.onclick=()=>{style=v;[...$('style').children].forEach(c=>c.setAttribute('aria-pressed',c===b));$('out').innerHTML=''};$('style').append(b)}
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const src=new Image();
+ src.onerror=()=>$('msg').textContent='That picture could not be opened. Try a JPG or PNG.';
+ src.onload=()=>{const k=Math.min(1,1024/Math.max(src.width,src.height)),c=document.createElement('canvas');c.width=src.width*k;c.height=src.height*k;
+  c.getContext('2d').drawImage(src,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.85);
+  const i=new Image();i.src=photo;i.alt='Your item';const t=document.createElement('span');t.className='add';t.textContent='Change photo';$('drop').replaceChildren(i,t);$('out').innerHTML='';$('msg').textContent=''};
+ src.src=r.result};r.readAsDataURL(f)};
+const shape={Top:'M30 15h12q8 10 16 0h12l20 20-12 14-8-7v45H30V42l-8 7L10 35z',Bottom:'M30 10h40l8 80H56l-6-55-6 55H22z',Skirt:'M34 15h32l20 70H14z',Shoes:'M10 55h25l15 15 35 5q8 3 5 15H10z',Bag:'M20 40h60v48H20zM35 40q0-28 15-28t15 28h-6q0-20-9-20t-9 20z',Jacket:'M28 12h16l6 30 6-30h16l20 25-12 10-8-8v52H28V39l-8 8L8 37z'};
+const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const fig=p=>`<figure><svg viewBox="0 0 100 100" aria-hidden="true"><path d="${shape[p.kind]||shape.Top}" fill="${/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#888888'}" stroke="#000"/></svg>${esc(p.name)}</figure>`;
+$('go').onclick=async()=>{
+ if(!photo){$('msg').textContent='Add a photo first, then show your outfits.';return}
+ $('go').disabled=true;$('msg').textContent='Styling your item…';$('out').innerHTML='';
+ try{
+  const res=await fetch('/suggest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:photo.split(',')[1],style})});
+  const data=await res.json();if(!res.ok)throw new Error(data.error);
+  if(!data.looks.length){$('msg').textContent='No clothing found. Try a clearer photo.';return}
+  $('msg').textContent='Your item: '+data.item;
+  $('out').innerHTML=data.looks.map((l,i)=>`<section class="look"><h2>${style} look ${i+1}</h2><p>${esc(l.why)}</p><div class="board"><figure><img src="${photo}" alt="Your item">Your item</figure>${l.pieces.map(fig).join('')}</div></section>`).join('');
+  $('out').scrollIntoView({behavior:'smooth'});
+ }catch(e){$('msg').textContent='Something went wrong: '+e.message}
+ finally{$('go').disabled=false}
+};
+</script></body></html>
